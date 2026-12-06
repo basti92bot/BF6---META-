@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "checkedAt": "2026-12-05T16:26:25.556Z",
-  "lastSuccessAt": "2026-12-05T16:26:25.556Z",
+  "checkedAt": "2026-12-06T16:26:44.436Z",
+  "lastSuccessAt": "2026-12-06T16:26:44.436Z",
   "weaponDataChangedAt": "2026-10-18",
   "weaponDataSource": "https://github.com/bdeland/bf6_guns/blob/main/data.csv",
   "latestPatch": {
@@ -25,7 +25,7 @@
     {
       "name": "Meta-Guide Season 5",
       "url": "https://worstguidesever.com/battlefield-6-siege-of-vegas-tier-list/",
-      "ok": true
+      "ok": false
     },
     {
       "name": "Build-Guide BF Tactics",
@@ -35,12 +35,12 @@
     {
       "name": "INT.GG Multiplayer Waffen",
       "url": "https://int.gg/bf6/weapons",
-      "ok": true
+      "ok": false
     },
     {
       "name": "INT.GG REDSEC Elite Waffen",
       "url": "https://int.gg/bf6/redsec/weapons",
-      "ok": true
+      "ok": false
     },
     {
       "name": "EA Rapid Royale Guide",
@@ -52,6 +52,10 @@
     "Neues EA-Spielupdate entdeckt: 2.1.2.0 → 2.1.2.5 (2026-11-25).",
     "Neues EA-Spielupdate entdeckt: 2.1.1.0 → 2.1.2.0 (2026-11-10)."
   ],
-  "errors": [],
+  "errors": [
+    "Meta-Guide Season 5: Seiteninhalt nicht eindeutig",
+    "INT.GG Multiplayer Waffen: HTTP 403",
+    "INT.GG REDSEC Elite Waffen: HTTP 403"
+  ],
   "modeSourceCheckOnly": "INT.GG Verfügbarkeit täglich geprüft. Pick-Rates bleiben manuell übernommene Momentaufnahmen; keine automatische Zahlensynchronisierung."
 }
