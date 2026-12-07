@@ -1,16 +1,16 @@
 {
   "schemaVersion": 1,
-  "checkedAt": "2026-12-06T16:26:44.436Z",
-  "lastSuccessAt": "2026-12-06T16:26:44.436Z",
+  "checkedAt": "2026-12-07T20:50:52.169Z",
+  "lastSuccessAt": "2026-12-07T20:50:52.169Z",
   "weaponDataChangedAt": "2026-10-18",
   "weaponDataSource": "https://github.com/bdeland/bf6_guns/blob/main/data.csv",
   "latestPatch": {
-    "version": "2.1.2.5",
+    "version": "2.1.3.0",
     "announcedAt": null,
     "url": "https://www.ea.com/games/battlefield/battlefield-6/news?type=game-updates"
   },
   "reviewNeeded": true,
-  "reviewReason": "Meta-Empfehlungen basieren auf Patch 2.1.1.0; aktueller Patch 2.1.2.5. Bitte fachlich aktualisieren.",
+  "reviewReason": "Meta-Empfehlungen basieren auf Patch 2.1.1.0; aktueller Patch 2.1.3.0. Bitte fachlich aktualisieren.",
   "sources": [
     {
       "name": "EA Patchnotes",
@@ -25,7 +25,7 @@
     {
       "name": "Meta-Guide Season 5",
       "url": "https://worstguidesever.com/battlefield-6-siege-of-vegas-tier-list/",
-      "ok": false
+      "ok": true
     },
     {
       "name": "Build-Guide BF Tactics",
@@ -35,12 +35,12 @@
     {
       "name": "INT.GG Multiplayer Waffen",
       "url": "https://int.gg/bf6/weapons",
-      "ok": false
+      "ok": true
     },
     {
       "name": "INT.GG REDSEC Elite Waffen",
       "url": "https://int.gg/bf6/redsec/weapons",
-      "ok": false
+      "ok": true
     },
     {
       "name": "EA Rapid Royale Guide",
@@ -49,13 +49,10 @@
     }
   ],
   "changes": [
+    "Neues EA-Spielupdate entdeckt: 2.1.2.5 → 2.1.3.0 (2026-12-07).",
     "Neues EA-Spielupdate entdeckt: 2.1.2.0 → 2.1.2.5 (2026-11-25).",
     "Neues EA-Spielupdate entdeckt: 2.1.1.0 → 2.1.2.0 (2026-11-10)."
   ],
-  "errors": [
-    "Meta-Guide Season 5: Seiteninhalt nicht eindeutig",
-    "INT.GG Multiplayer Waffen: HTTP 403",
-    "INT.GG REDSEC Elite Waffen: HTTP 403"
-  ],
+  "errors": [],
   "modeSourceCheckOnly": "INT.GG Verfügbarkeit täglich geprüft. Pick-Rates bleiben manuell übernommene Momentaufnahmen; keine automatische Zahlensynchronisierung."
 }
