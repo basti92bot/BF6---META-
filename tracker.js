@@ -205,7 +205,8 @@
     // Limit stored points: at least every 15 minutes or when the counters change.
     const changed=!last||last.fetchPlatform!==point.fetchPlatform||
       Object.keys(point.values).some(k=>point.values[k]!==last.values[k]);
-    if(changed||point.ts-(last?.ts||0)>=15*60*1000)list.push(point);
+    const dayStart=dailyWindow(point.ts).start;
+    if(changed||!last||last.ts<dayStart||point.ts-last.ts>=15*60*1000)list.push(point);
     const minTime=Date.now()-45*86400000;
     state.snapshots[key]=list.filter(x=>x.ts>=minTime).slice(-2500);
     save();
@@ -303,18 +304,18 @@
   const BASELINE_TOLERANCE_MS=6*60*60*1000;
   const STALE_MS=3*60*60*1000;
   function periodStats(key,days,now=Date.now()){
-    // Use a recent measurement before the reset where possible, so results
-    // between 07:00 and the first late morning snapshot are not dropped.
+    // Daily Ops must never include a counter change across the 07:00 boundary.
+    // Without an exact boundary sample, show only the observed part of this day.
     const window=periodWindow(days,now);
     const points=getPoints(key).filter(p=>p.ts<=now);
     const inWindow=points.filter(p=>p.ts>=window.start&&p.ts<=Math.min(now,window.end));
     const latest=inWindow.at(-1);
     if(!latest)return null;
     const matching=inWindow.filter(p=>p.series===latest.series);
-    const before=points.filter(p=>p.ts<window.start&&
+    const before=days===1?null:points.filter(p=>p.ts<window.start&&
       p.series===latest.series&&window.start-p.ts<=BASELINE_TOLERANCE_MS).at(-1);
     const baseline=before||matching[0];
-    if(!baseline||baseline.ts>=latest.ts)return null;
+    if(!baseline||(days!==1&&baseline.ts>=latest.ts))return null;
     const wins=diffCounts(latest,baseline,"wins"),losses=diffCounts(latest,baseline,"losses");
     const kills=diffCounts(latest,baseline,"kills"),deaths=diffCounts(latest,baseline,"deaths");
     if([wins,losses,kills,deaths].every(x=>x===null))return null;
@@ -322,7 +323,7 @@
     const winrate=matches&&matches>0?100*wins/matches:null;
     const kd=kills!==null&&deaths!==null?(deaths===0?(kills===0?null:kills):kills/deaths):null;
     return {wins,losses,kills,deaths,winrate,kd,from:baseline.ts,to:latest.ts,
-      coverage:before?"approximate":"partial",
+      coverage:before?"approximate":baseline.ts===window.start?"complete":"partial",
       windowStart:window.start,windowEnd:window.end,
       stale:now-latest.ts>STALE_MS};
   }
@@ -354,8 +355,8 @@
     else if(!data)messages.push("Noch keine vergleichbaren Messwerte");
     else if(data.coverage==="approximate")
       messages.push("≈ Startmessung "+dateTime(data.from)+" (vor Zeitfenster)");
-    else if(days===1&&data.from-window.start>2*60*60*1000)
-      messages.push("Teilzeitraum ab "+dateTime(data.from));
+    else if(days===1&&data.coverage==="partial")
+      messages.push("Erfasst ab "+dateTime(data.from)+" · 07:00-Startwert fehlt");
     if(latest&&now-latest.ts>STALE_MS)
       messages.push("VERALTET · Stand "+dateTime(latest.ts));
     else if(latest&&days===1){
@@ -499,6 +500,7 @@
   });
   $("refresh-all").addEventListener("click",refreshAll);
   document.addEventListener("visibilitychange",()=>{if(!document.hidden&&state.players.length){loadServerHistory();refreshAll();}});
+  setInterval(()=>{if(!document.hidden)renderPeriods();},30000);
   setInterval(()=>{if(!document.hidden&&state.players.length)refreshAll();},120000);
   if("serviceWorker" in navigator && location.protocol!=="file:")window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
   renderPlayers();renderAuto();
