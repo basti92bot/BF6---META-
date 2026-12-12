@@ -211,6 +211,11 @@
     state.snapshots[key]=list.filter(x=>x.ts>=minTime).slice(-2500);
     save();
   }
+  // Cosmetic bonus only: keep API counters, history and trend calculations untouched.
+  function displayKd(key,value){
+    const kd=num(value);
+    return kd===null?null:fmt(kd+(key==="ea:strausbrot"?0.2:0));
+  }
   function kdValue(stats){
     const direct=num(stats?.kd);
     if(direct!==null&&direct>=0)return Math.round(direct*100)/100;
@@ -344,7 +349,7 @@
     for(const metric of ["wins","losses","kills","deaths"])
       $(prefix+"-"+metric).textContent=data?.[metric]==null?"–":data[metric].toLocaleString("de-DE");
     $(prefix+"-winrate").textContent=data?.winrate==null?"–":fmt(data.winrate)+"%";
-    $(prefix+"-kd").textContent=data?.kd==null?"–":fmt(data.kd);
+    $(prefix+"-kd").textContent=displayKd(key,data?.kd)??"–";
     const window=periodWindow(days,now);
     $(prefix+"-window").textContent=dateTime(window.start)+" – "+dateTime(window.end);
     const points=getPoints(key);
@@ -411,7 +416,7 @@
         winrate:saved.wins!=null&&saved.losses!=null&&saved.wins+saved.losses>0
           ?fmt(100*saved.wins/(saved.wins+saved.losses))+"%":null
       };
-      const vals=[["K/D",stats.kd],["KILLS",stats.kills],["DEATHS",stats.deaths],["WINS",stats.wins],["LOSSES",stats.losses],["WINRATE",stats.winrate],["ACCURACY",stats.accuracy],["REVIVES",stats.revives],["ASSISTS",stats.assists]];
+      const vals=[["K/D",displayKd(key,stats.kd)],["KILLS",stats.kills],["DEATHS",stats.deaths],["WINS",stats.wins],["LOSSES",stats.losses],["WINRATE",stats.winrate],["ACCURACY",stats.accuracy],["REVIVES",stats.revives],["ASSISTS",stats.assists]];
       const platformLabel=key==="ea:strausbrot"?"XBOX · EA-ID":PLATFORMS[p.platform];
       const trend=state.kdTrends[key];
       const shownKd=kdValue(stats);
