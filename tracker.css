@@ -51,7 +51,7 @@
 .period-header{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:0 2px 12px}
 .period-header h2{font-size:15px;letter-spacing:1px;margin:0;font-weight:950}
 .period-header small{font-size:9px;color:var(--muted);letter-spacing:.8px;font-weight:850}
-.period-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.period-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .period-card{min-width:0;background:#1a2520;border:1px solid #394e40;border-radius:9px;padding:14px}
 .period-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:7px;flex-wrap:wrap;margin-bottom:12px}
 .period-heading strong{font-size:12px;letter-spacing:.6px;color:var(--lime)}

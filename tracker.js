@@ -311,7 +311,13 @@
       end:atBerlinSeven(new Date(dateUTC+DAY_MS))};
   }
   function periodWindow(days,now){
-    return days===1?dailyWindow(now):{start:now-days*DAY_MS,end:now};
+    if(days===1)return dailyWindow(now);
+    if(days===3){
+      const p=berlinParts(dailyWindow(now).start);
+      const dateUTC=Date.UTC(p.year,p.month-1,p.day);
+      return {start:atBerlinSeven(new Date(dateUTC-2*DAY_MS)),end:atBerlinSeven(new Date(dateUTC+DAY_MS))};
+    }
+    return {start:now-days*DAY_MS,end:now};
   }
   const BASELINE_TOLERANCE_MS=6*60*60*1000;
   const STALE_MS=3*60*60*1000;
@@ -327,17 +333,17 @@
     // Device-local snapshots may update the endpoint, never shift the start.
     const shared=getSharedPoints(key).filter(p=>p.ts<=now);
     const matching=shared.filter(p=>p.ts>=window.start&&p.ts<=Math.min(now,window.end)&&p.series===latest.series);
-    const before=days===1?null:shared.filter(p=>p.ts<window.start&&
+    const before=days===1||days===3?null:shared.filter(p=>p.ts<window.start&&
       p.series===latest.series&&window.start-p.ts<=BASELINE_TOLERANCE_MS).at(-1);
     // A centrally confirmed quiet interval can establish the 07:00 counters
     // without inventing an API measurement at that time.
-    const confirmed=days===1?serverHistory.dailyBaselines?.[String(window.start)]?.[key]:null;
+    const confirmed=days===1||days===3?serverHistory.dailyBaselines?.[String(window.start)]?.[key]:null;
     const validConfirmed=confirmed?.method==="confirmed_no_play"&&
       confirmed.series===latest.series&&Number.isFinite(confirmed.sourceTs)&&
       confirmed.sourceTs<=window.start&&window.start-confirmed.sourceTs<=BASELINE_TOLERANCE_MS&&
       ["wins","losses","kills","deaths"].every(field=>Number.isSafeInteger(confirmed.values?.[field])&&confirmed.values[field]>=0);
     const baseline=validConfirmed?{ts:window.start,series:confirmed.series,values:confirmed.values}:before||matching[0];
-    if(!baseline||(days!==1&&baseline.ts>=latest.ts))return null;
+    if(!baseline||(days!==1&&days!==3&&baseline.ts>=latest.ts))return null;
     const wins=diffCounts(latest,baseline,"wins"),losses=diffCounts(latest,baseline,"losses");
     const kills=diffCounts(latest,baseline,"kills"),deaths=diffCounts(latest,baseline,"deaths");
     if([wins,losses,kills,deaths].every(x=>x===null))return null;
@@ -377,7 +383,7 @@
     else if(!data)messages.push("Gemeinsamer Startwert fehlt");
     else if(data.coverage==="approximate")
       messages.push("≈ Startmessung "+dateTime(data.from)+" (vor Zeitfenster)");
-    else if(days===1&&data.coverage==="partial")
+    else if((days===1||days===3)&&data.coverage==="partial")
       messages.push("Erfasst ab "+dateTime(data.from)+" · 07:00-Startwert fehlt");
     if(latest&&now-latest.ts>STALE_MS)
       messages.push("VERALTET · Stand "+dateTime(latest.ts));
@@ -392,6 +398,7 @@
     const current=activePlayer(),key=current?playerKey(current):"";
     const now=Date.now();
     drawPeriod("day",key?periodStats(key,1,now):null,1,now,key);
+    drawPeriod("three",key?periodStats(key,3,now):null,3,now,key);
     drawPeriod("week",key?periodStats(key,7,now):null,7,now,key);
     $("period-player").textContent=current?current.name:"";
   }
