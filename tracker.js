@@ -108,6 +108,13 @@
       .map(p=>({...p,series:p.series||"rapid-royale|"}))
       .sort((a,b)=>a.ts-b.ts);
   }
+  function getSharedPoints(key){
+    return (serverHistory.players?.[key]?.points||[])
+      .filter(p=>Number.isFinite(p?.ts)&&p.ts>0&&p.values&&
+        Number.isSafeInteger(p.values.wins)&&Number.isSafeInteger(p.values.losses))
+      .map(p=>({...p,series:p.series||"rapid-royale|"}))
+      .sort((a,b)=>a.ts-b.ts);
+  }
   async function loadServerHistory(){
     try{
       const response=await fetch("./data/rapid-history.json",{cache:"no-store"});
@@ -316,8 +323,11 @@
     const inWindow=points.filter(p=>p.ts>=window.start&&p.ts<=Math.min(now,window.end));
     const latest=inWindow.at(-1);
     if(!latest)return null;
-    const matching=inWindow.filter(p=>p.series===latest.series);
-    const before=days===1?null:points.filter(p=>p.ts<window.start&&
+    // Only the shared server history may define period baselines.
+    // Device-local snapshots may update the endpoint, never shift the start.
+    const shared=getSharedPoints(key).filter(p=>p.ts<=now);
+    const matching=shared.filter(p=>p.ts>=window.start&&p.ts<=Math.min(now,window.end)&&p.series===latest.series);
+    const before=days===1?null:shared.filter(p=>p.ts<window.start&&
       p.series===latest.series&&window.start-p.ts<=BASELINE_TOLERANCE_MS).at(-1);
     const baseline=before||matching[0];
     if(!baseline||(days!==1&&baseline.ts>=latest.ts))return null;
@@ -357,7 +367,7 @@
     const lastInWindow=points.filter(p=>p.ts>=window.start&&p.ts<=now).at(-1);
     const messages=[];
     if(!lastInWindow)messages.push("Noch kein Messwert im Zeitraum");
-    else if(!data)messages.push("Noch keine vergleichbaren Messwerte");
+    else if(!data)messages.push("Gemeinsamer Startwert fehlt");
     else if(data.coverage==="approximate")
       messages.push("≈ Startmessung "+dateTime(data.from)+" (vor Zeitfenster)");
     else if(days===1&&data.coverage==="partial")

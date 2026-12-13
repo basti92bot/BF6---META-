@@ -6,7 +6,8 @@ const source=readFileSync(new URL('../tracker.js',import.meta.url),'utf8');
 const begin=source.indexOf('  function diffCounts(');
 const end=source.indexOf('  function unchangedSince(');
 let points=[];
-const context={getPoints:()=>points};
+let shared=null;
+const context={getPoints:()=>points,getSharedPoints:()=>shared||points};
 vm.createContext(context);
 vm.runInContext(source.slice(begin,end)+'\nglobalThis.test={periodStats,dailyWindow};',context);
 const {periodStats,dailyWindow}=context.test;
@@ -41,3 +42,19 @@ vm.runInContext(source.slice(source.indexOf('  function recordSnapshot('),source
 snapContext.record({}, {}, {modeTitle:'Rapid Royale'}, 'ea');
 assert.equal(snapContext.state.snapshots.demo.length,2);
 console.log('Daily Ops: boundary, screenshot regression, increments, weekly preservation, DST and new-day snapshot passed.');
+
+shared=[point('2026-12-13T11:29:00+01:00',97,309,3524,1117)];
+const endpoint=point('2026-12-13T11:43:00+01:00',97,309,3524,1117);
+points=[point('2026-12-13T10:35:00+01:00',96,306,3493,1110),...shared,endpoint];
+const phoneA=periodStats('demo',1,endpoint.ts);
+points=[point('2026-12-13T11:14:00+01:00',97,307,3516,1112),...shared,endpoint];
+const phoneB=periodStats('demo',1,endpoint.ts);
+assert.equal(JSON.stringify(phoneA),JSON.stringify(phoneB));
+assert.equal(phoneA.from,shared[0].ts);
+// An independently recorded earlier shared point restores both devices equally.
+shared.unshift(point('2026-12-13T07:00:00+01:00',96,306,3493,1110));
+const restored=periodStats('demo',1,endpoint.ts);
+assert.equal(restored.wins,1);assert.equal(restored.losses,3);assert.equal(restored.kills,31);assert.equal(restored.deaths,7);
+shared=[];
+assert.equal(periodStats('demo',1,endpoint.ts),null);
+console.log('Shared baseline: two different device histories produce identical totals; absent shared start never uses local data.');
