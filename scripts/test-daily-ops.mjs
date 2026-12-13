@@ -7,7 +7,7 @@ const begin=source.indexOf('  function diffCounts(');
 const end=source.indexOf('  function unchangedSince(');
 let points=[];
 let shared=null;
-const context={getPoints:()=>points,getSharedPoints:()=>shared||points};
+const context={getPoints:()=>points,getSharedPoints:()=>shared||points,serverHistory:{dailyBaselines:{}}};
 vm.createContext(context);
 vm.runInContext(source.slice(begin,end)+'\nglobalThis.test={periodStats,dailyWindow};',context);
 const {periodStats,dailyWindow}=context.test;
@@ -58,3 +58,11 @@ assert.equal(restored.wins,1);assert.equal(restored.losses,3);assert.equal(resto
 shared=[];
 assert.equal(periodStats('demo',1,endpoint.ts),null);
 console.log('Shared baseline: two different device histories produce identical totals; absent shared start never uses local data.');
+
+shared=[point('2026-12-13T11:29:00+01:00',97,309,3524,1117)];
+const start=dailyWindow(endpoint.ts).start;
+context.serverHistory.dailyBaselines[String(start)]={demo:{method:"confirmed_no_play",sourceTs:at('2026-12-13T02:34:00+01:00'),series:'rapid-royale|',values:{wins:96,losses:306,kills:3493,deaths:1110}}};
+const confirmed=periodStats('demo',1,endpoint.ts);
+assert.equal(confirmed.from,start);assert.equal(confirmed.wins,1);assert.equal(confirmed.losses,3);assert.equal(confirmed.kills,31);assert.equal(confirmed.deaths,7);
+assert.equal(periodStats('demo',1,at('2026-12-14T07:00:00+01:00')),null);
+console.log('Confirmed overnight baseline restores today only; actual measurement timestamps remain unchanged.');

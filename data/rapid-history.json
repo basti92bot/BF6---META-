@@ -4853,5 +4853,51 @@
       ],
       "lastSuccessAt": "2026-12-13T10:29:24.798Z"
     }
+  },
+  "dailyBaselines": {
+    "1797141600000": {
+      "ea:rockmasterr": {
+        "method": "confirmed_no_play",
+        "sourceTs": 1797125692898,
+        "series": "rapid-royale|",
+        "values": {
+          "wins": 96,
+          "losses": 306,
+          "kills": 3493,
+          "deaths": 1110,
+          "assists": 1076,
+          "revives": 279
+        },
+        "note": "User reports all three stopped playing around 02:30 Europe/Berlin; shared snapshots taken at 02:34 after that session."
+      },
+      "ea:strausbrot": {
+        "method": "confirmed_no_play",
+        "sourceTs": 1797125690587,
+        "series": "rapid-royale|",
+        "values": {
+          "wins": 78,
+          "losses": 258,
+          "kills": 1260,
+          "deaths": 929,
+          "assists": 884,
+          "revives": 166
+        },
+        "note": "User reports all three stopped playing around 02:30 Europe/Berlin; shared snapshots taken at 02:34 after that session."
+      },
+      "psn:pathogeno": {
+        "method": "confirmed_no_play",
+        "sourceTs": 1797125694516,
+        "series": "rapid-royale|",
+        "values": {
+          "wins": 68,
+          "losses": 167,
+          "kills": 1013,
+          "deaths": 685,
+          "assists": 795,
+          "revives": 200
+        },
+        "note": "User reports all three stopped playing around 02:30 Europe/Berlin; shared snapshots taken at 02:34 after that session."
+      }
+    }
   }
 }

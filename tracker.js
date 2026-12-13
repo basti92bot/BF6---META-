@@ -329,7 +329,14 @@
     const matching=shared.filter(p=>p.ts>=window.start&&p.ts<=Math.min(now,window.end)&&p.series===latest.series);
     const before=days===1?null:shared.filter(p=>p.ts<window.start&&
       p.series===latest.series&&window.start-p.ts<=BASELINE_TOLERANCE_MS).at(-1);
-    const baseline=before||matching[0];
+    // A centrally confirmed quiet interval can establish the 07:00 counters
+    // without inventing an API measurement at that time.
+    const confirmed=days===1?serverHistory.dailyBaselines?.[String(window.start)]?.[key]:null;
+    const validConfirmed=confirmed?.method==="confirmed_no_play"&&
+      confirmed.series===latest.series&&Number.isFinite(confirmed.sourceTs)&&
+      confirmed.sourceTs<=window.start&&window.start-confirmed.sourceTs<=BASELINE_TOLERANCE_MS&&
+      ["wins","losses","kills","deaths"].every(field=>Number.isSafeInteger(confirmed.values?.[field])&&confirmed.values[field]>=0);
+    const baseline=validConfirmed?{ts:window.start,series:confirmed.series,values:confirmed.values}:before||matching[0];
     if(!baseline||(days!==1&&baseline.ts>=latest.ts))return null;
     const wins=diffCounts(latest,baseline,"wins"),losses=diffCounts(latest,baseline,"losses");
     const kills=diffCounts(latest,baseline,"kills"),deaths=diffCounts(latest,baseline,"deaths");
