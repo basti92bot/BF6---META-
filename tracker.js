@@ -388,9 +388,9 @@
     select.disabled=!current;
     $("refresh-tracked").disabled=!current||pending.has(key);
     const d=current?playerData.get(key):null;
-    const last=serverHistory.players?.[key]?.points?.at(-1);
+    const last=getPoints(key).at(-1);
     const saved=last?.values||{};
-    const stats=d?.stats&&Object.keys(d.stats).length?d.stats:{
+    const stats=d?.stats&&Object.keys(d.stats).length&&(!last||d.updatedAt>=last.ts)?d.stats:{
       wins:saved.wins,losses:saved.losses,kills:saved.kills,deaths:saved.deaths,
       assists:saved.assists,revives:saved.revives,
       winrate:saved.wins!=null&&saved.losses!=null&&saved.wins+saved.losses>0
@@ -402,14 +402,15 @@
     $("auto-winrate").textContent=stats.winrate??(wins!==null&&losses!==null&&wins+losses>0?fmt(100*wins/(wins+losses))+"%":"–");
     $("auto-matches").textContent=wins!==null&&losses!==null?(wins+losses).toLocaleString("de-DE"):"–";
     $("auto-status").textContent=pending.has(key)?"Lädt …":
-      d?.message||(last?"Stand: "+dateTime(last.ts):"Noch keine Daten");
+      (d?.message||"")+(last&&(!d?.updatedAt||last.ts>d.updatedAt)?" · gespeicherter Stand: "+dateTime(last.ts):"")||"Noch keine Daten";
     renderPeriods();
   }
   function renderPlayers(){
     $("player-list").innerHTML=state.players.map(p=>{
       const key=playerKey(p),d=playerData.get(key),loading=pending.has(key);
-      const saved=serverHistory.players?.[key]?.points?.at(-1)?.values||{};
-      const stats=d?.stats&&Object.keys(d.stats).length?d.stats:{
+      const last=getPoints(key).at(-1);
+      const saved=last?.values||{};
+      const stats=d?.stats&&Object.keys(d.stats).length&&(!last||d.updatedAt>=last.ts)?d.stats:{
         wins:saved.wins,losses:saved.losses,kills:saved.kills,deaths:saved.deaths,
         assists:saved.assists,revives:saved.revives,
         kd:saved.kills!=null&&saved.deaths>0?fmt(saved.kills/saved.deaths):null,
@@ -429,7 +430,7 @@
         '<span class="kd-trend up" role="img" aria-label="K/D gestiegen" title="K/D gestiegen"></span>':
         direction==="down"?
         '<span class="kd-trend down" role="img" aria-label="K/D gesunken" title="K/D gesunken"></span>':"";
-      return '<article class="player-card"><div class="player-title"><div><strong>'+safe(p.name)+'</strong><small>'+safe(platformLabel)+'</small></div><div class="player-actions"><button type="button" data-refresh-player="'+safe(key)+'" '+(loading?'disabled':'')+'>'+(loading?'LÄDT…':'↻ LADEN')+'</button></div></div><div class="player-metrics">'+vals.map(([label,value])=>'<div class="player-metric"><small>'+label+'</small><b>'+safe(value===null||value===undefined?"–":value)+(label==="K/D"?arrow:"")+'</b></div>').join("")+'</div><p class="player-status">'+safe(loading?'API wird abgefragt…':d?.message||"Noch nicht abgerufen")+'</p></article>';
+      return '<article class="player-card"><div class="player-title"><div><strong>'+safe(p.name)+'</strong><small>'+safe(platformLabel)+'</small></div><div class="player-actions"><button type="button" data-refresh-player="'+safe(key)+'" '+(loading?'disabled':'')+'>'+(loading?'LÄDT…':'↻ LADEN')+'</button></div></div><div class="player-metrics">'+vals.map(([label,value])=>'<div class="player-metric"><small>'+label+'</small><b>'+safe(value===null||value===undefined?"–":value)+(label==="K/D"?arrow:"")+'</b></div>').join("")+'</div><p class="player-status">'+safe(loading?'API wird abgefragt…':(d?.message||"")+(last&&(!d?.updatedAt||last.ts>d.updatedAt)?" · gespeicherter Stand: "+dateTime(last.ts):"")||"Noch nicht abgerufen")+'</p></article>';
     }).join("");
     $("refresh-all").disabled=!state.players.length;
   }
@@ -437,32 +438,39 @@
     const key=playerKey(p);if(pending.has(key))return;
     pending.add(key);renderPlayers();renderAuto();
     try{
-      const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
-      const request=platform=>{
+      const request=async platform=>{
         const query=new URLSearchParams({platform,format_values:"false",seperation:"true"});
         if(p.playerid&&p.nucleus_id){
           query.set("playerid",p.playerid);
           query.set("nucleus_id",p.nucleus_id);
         }else query.set("name",p.name);
-        return fetch("https://api.gametools.network/bf6/stats/?"+query.toString(),{cache:"no-store",signal:controller.signal,headers:{"Accept":"application/json"}});
+        // Keep the timeout active until the entire JSON body has arrived.
+        for(let attempt=0;attempt<2;attempt++){
+          const controller=new AbortController();
+          const timer=setTimeout(()=>controller.abort(),30000);
+          try{
+            const response=await fetch("https://api.gametools.network/bf6/stats/?"+query.toString(),
+              {cache:"no-store",signal:controller.signal,headers:{"Accept":"application/json"}});
+            if(!response.ok){
+              const error=Object.assign(new Error("GameTools antwortet mit HTTP "+response.status),{status:response.status});
+              if(attempt===0&&[429,500,502,503,504].includes(response.status))continue;
+              throw error;
+            }
+            return await response.json();
+          }catch(error){
+            if(attempt===0&&!error.status)continue;
+            throw error;
+          }finally{clearTimeout(timer);}
+        }
       };
-      let response,usedPlatform=p.statsPlatform||p.platform;
+      let json,usedPlatform=p.statsPlatform||p.platform;
       const fallbackPlatforms=p.playerid&&p.nucleus_id?[]:p.platform==="xbox"?["ea"]:
         p.platform==="psn"?["ea","ps5","ps4"]:[];
-      try{
-        response=await request(usedPlatform);
-        for(const platform of fallbackPlatforms){
-          if(response.status!==404)break;
-          response=await request(platform);
-          if(response.ok)usedPlatform=platform;
-        }
-      }finally{clearTimeout(timer);}
-      if(response.status===404)throw Object.assign(new Error(
-        "Spieler nicht gefunden (HTTP 404). "+(p.platform==="psn"
-          ?"PlayStation-, PS5-, PS4- und EA-Abfrage erfolglos. Prüfe die EA-ID, sie kann anders lauten als dein PSN-Online-Name."
-          :"Prüfe die exakte EA-ID.")),{status:404});
-      if(!response.ok)throw Object.assign(new Error("GameTools antwortet mit HTTP "+response.status),{status:response.status});
-      const json=await response.json();
+      const platforms=[usedPlatform,...fallbackPlatforms];
+      for(let i=0;i<platforms.length;i++){
+        try{json=await request(platforms[i]);usedPlatform=platforms[i];break;}
+        catch(error){if(error.status!==404||i===platforms.length-1)throw error;}
+      }
       if(p.playerid&&p.nucleus_id&&
         (String(json.id)!==String(p.playerid)||String(json.userId)!==String(p.nucleus_id)))
         throw new Error("API lieferte eine abweichende Spieler-ID");
@@ -474,7 +482,7 @@
       }
       recordSnapshot(p,rapid.parsed.stats,rapid,usedPlatform);
       updateKdTrend(p,rapid.parsed.stats);
-      playerData.set(key,{stats:rapid.parsed.stats,message:"Aktualisiert "+new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})});
+      playerData.set(key,{stats:rapid.parsed.stats,updatedAt:Date.now(),message:"Abgerufen "+new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})});
       $("api-feedback").textContent="Aktualisiert";
       return {stats:rapid.parsed.stats,mode:rapid.modeTitle,seasonal:rapid.seasonal};
     }catch(err){
@@ -482,20 +490,23 @@
         :err.name==="AbortError"?"Zeitüberschreitung. Erneut laden."
         :err instanceof TypeError?"API-Verbindung fehlgeschlagen. Netzwerk oder Browser-CORS prüfen."
         :err.message||"Unbekannter API-Fehler.";
-      playerData.set(key,{stats:{},message});
+      const previous=playerData.get(key);
+      const lastSuccess=previous?.updatedAt
+        ?" · letzter Abruf "+dateTime(previous.updatedAt):"";
+      playerData.set(key,{...previous,stats:previous?.stats||{},message:message+lastSuccess});
       $("api-feedback").textContent="Rapid-Royale-Statistiken für "+p.name+" konnten nicht geladen werden.";
       return null;
     }finally{pending.delete(key);if(state.players.some(x=>playerKey(x)===key)){renderPlayers();renderAuto();}}
   }
   async function refreshAll(){
-    for(const p of state.players){await fetchPlayer(p);}
+    await Promise.allSettled([loadServerHistory(),...state.players.map(p=>fetchPlayer(p))]);
   }
   $("tracked-player").addEventListener("change",e=>{
     const p=state.players.find(x=>playerKey(x)===e.target.value);
     if(!p)return;state.trackedPlayer=playerKey(p);save();renderAuto();
-    if(!playerData.has(playerKey(p)))fetchPlayer(p);
+    fetchPlayer(p);
   });
-  $("refresh-tracked").addEventListener("click",()=>{const p=activePlayer();if(p)fetchPlayer(p);});
+  $("refresh-tracked").addEventListener("click",()=>{const p=activePlayer();if(p){loadServerHistory();fetchPlayer(p);}});
   $("player-list").addEventListener("click",e=>{
     const refresh=e.target.closest("[data-refresh-player]");
     if(refresh){
