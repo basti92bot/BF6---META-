@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "lastSuccessAt": "2026-12-16T08:02:02.794Z",
+  "lastSuccessAt": "2026-12-16T17:00:11.522Z",
   "players": {
     "ea:rockmasterr": {
       "name": "RockmasterR",
@@ -1699,9 +1699,21 @@
             "assists": 1112,
             "revives": 284
           }
+        },
+        {
+          "ts": 1797440409609,
+          "series": "rapid-royale|",
+          "values": {
+            "wins": 97,
+            "losses": 314,
+            "kills": 3576,
+            "deaths": 1134,
+            "assists": 1112,
+            "revives": 284
+          }
         }
       ],
-      "lastSuccessAt": "2026-12-16T08:02:01.229Z"
+      "lastSuccessAt": "2026-12-16T17:00:09.609Z"
     },
     "ea:strausbrot": {
       "name": "Strausbrot",
@@ -3292,9 +3304,21 @@
             "assists": 909,
             "revives": 170
           }
+        },
+        {
+          "ts": 1797440407591,
+          "series": "rapid-royale|",
+          "values": {
+            "wins": 79,
+            "losses": 267,
+            "kills": 1307,
+            "deaths": 960,
+            "assists": 909,
+            "revives": 170
+          }
         }
       ],
-      "lastSuccessAt": "2026-12-16T08:01:59.384Z"
+      "lastSuccessAt": "2026-12-16T17:00:07.591Z"
     },
     "psn:pathogeno": {
       "name": "Pathogeno",
@@ -4981,9 +5005,21 @@
             "assists": 828,
             "revives": 210
           }
+        },
+        {
+          "ts": 1797440411522,
+          "series": "rapid-royale|",
+          "values": {
+            "wins": 69,
+            "losses": 176,
+            "kills": 1056,
+            "deaths": 713,
+            "assists": 828,
+            "revives": 210
+          }
         }
       ],
-      "lastSuccessAt": "2026-12-16T08:02:02.794Z"
+      "lastSuccessAt": "2026-12-16T17:00:11.522Z"
     }
   },
   "dailyBaselines": {
