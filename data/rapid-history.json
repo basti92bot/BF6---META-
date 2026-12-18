@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "lastSuccessAt": "2026-12-18T08:47:37.799Z",
+  "lastSuccessAt": "2026-12-18T12:27:24.876Z",
   "players": {
     "ea:rockmasterr": {
       "name": "RockmasterR",
@@ -8,18 +8,6 @@
       "mode": "Rapid Royale",
       "seasonal": false,
       "points": [
-        {
-          "ts": 1793268814610,
-          "series": "rapid-royale|",
-          "values": {
-            "wins": 38,
-            "losses": 129,
-            "kills": 1435,
-            "deaths": 463,
-            "assists": 418,
-            "revives": 113
-          }
-        },
         {
           "ts": 1793293175842,
           "series": "rapid-royale|",
@@ -1735,9 +1723,21 @@
             "assists": 1112,
             "revives": 284
           }
+        },
+        {
+          "ts": 1797596842423,
+          "series": "rapid-royale|",
+          "values": {
+            "wins": 97,
+            "losses": 314,
+            "kills": 3576,
+            "deaths": 1134,
+            "assists": 1112,
+            "revives": 284
+          }
         }
       ],
-      "lastSuccessAt": "2026-12-18T08:47:36.245Z"
+      "lastSuccessAt": "2026-12-18T12:27:22.423Z"
     },
     "ea:strausbrot": {
       "name": "Strausbrot",
@@ -3448,9 +3448,21 @@
             "assists": 909,
             "revives": 170
           }
+        },
+        {
+          "ts": 1797596839736,
+          "series": "rapid-royale|",
+          "values": {
+            "wins": 79,
+            "losses": 267,
+            "kills": 1307,
+            "deaths": 960,
+            "assists": 909,
+            "revives": 170
+          }
         }
       ],
-      "lastSuccessAt": "2026-12-18T08:47:33.687Z"
+      "lastSuccessAt": "2026-12-18T12:27:19.736Z"
     },
     "psn:pathogeno": {
       "name": "Pathogeno",
@@ -3458,18 +3470,6 @@
       "mode": "Rapid Royale",
       "seasonal": false,
       "points": [
-        {
-          "ts": 1793268815139,
-          "series": "rapid-royale|",
-          "values": {
-            "wins": 17,
-            "losses": 31,
-            "kills": 216,
-            "deaths": 126,
-            "assists": 161,
-            "revives": 46
-          }
-        },
         {
           "ts": 1793293176279,
           "series": "rapid-royale|",
@@ -5185,9 +5185,21 @@
             "assists": 828,
             "revives": 210
           }
+        },
+        {
+          "ts": 1797596844876,
+          "series": "rapid-royale|",
+          "values": {
+            "wins": 69,
+            "losses": 176,
+            "kills": 1056,
+            "deaths": 713,
+            "assists": 828,
+            "revives": 210
+          }
         }
       ],
-      "lastSuccessAt": "2026-12-18T08:47:37.799Z"
+      "lastSuccessAt": "2026-12-18T12:27:24.876Z"
     }
   },
   "dailyBaselines": {
