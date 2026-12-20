@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "checkedAt": "2026-12-19T13:21:22.430Z",
-  "lastSuccessAt": "2026-12-19T13:21:22.430Z",
+  "checkedAt": "2026-12-20T13:30:38.000Z",
+  "lastSuccessAt": "2026-12-20T13:30:38.000Z",
   "weaponDataChangedAt": "2026-10-18",
   "weaponDataSource": "https://github.com/bdeland/bf6_guns/blob/main/data.csv",
   "latestPatch": {
