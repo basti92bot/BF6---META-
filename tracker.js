@@ -115,15 +115,25 @@
       .map(p=>({...p,series:p.series||"rapid-royale|"}))
       .sort((a,b)=>a.ts-b.ts);
   }
-  async function loadServerHistory(){
+  let loadingHistory;
+  function loadServerHistory(){
+    if(!loadingHistory)loadingHistory=readHistory().finally(()=>{loadingHistory=null;});
+    return loadingHistory;
+  }
+  async function readHistory(){
+    const controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),15000);
     try{
-      const response=await fetch("./data/rapid-history.json",{cache:"no-store"});
+      const response=await fetch("./data/rapid-history.json",{cache:"no-store",signal:controller.signal});
       if(response.ok){
         const data=await response.json();
-        if(data?.schemaVersion===1&&data.players&&typeof data.players==="object")
+        if(data?.schemaVersion===1&&data.players&&typeof data.players==="object"&&
+          Object.values(data.players).every(p=>Array.isArray(p?.points))&&
+          (!serverHistory.lastSuccessAt||Date.parse(data.lastSuccessAt)>=Date.parse(serverHistory.lastSuccessAt)))
           serverHistory=data;
       }
     }catch(error){console.warn("BF6-Verlauf konnte nicht geladen werden",error);}
+    finally{clearTimeout(timer);}
     renderPlayers();renderAuto();
   }
   const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(state));return true}catch{return false}};
@@ -185,7 +195,7 @@
       const trios=/trios?|squads?/i.test(label);
       const modeTitle=combined?"Rapid Royale":trios?"Rapid Royale Trios":/solos?/i.test(label)?"Rapid Royale Solos":label.replace(/([a-z])([A-Z])/g,"$1 $2").replace(/[_-]/g," ");
       return {...candidate,parsed,seasonal,count,combined,trios,modeTitle};
-    }).filter(x=>x.parsed.any);
+    }).filter(x=>x.parsed.stats.wins!==null&&x.parsed.stats.losses!==null);
     // Prefer explicit all-time mode stats over season-specific summaries.
     options.sort((a,b)=>Number(a.seasonal)-Number(b.seasonal)||Number(b.combined)-Number(a.combined)||Number(b.trios)-Number(a.trios)||b.count-a.count||a.path.length-b.path.length);
     return options[0] || null;
@@ -213,7 +223,10 @@
     const changed=!last||last.fetchPlatform!==point.fetchPlatform||
       Object.keys(point.values).some(k=>point.values[k]!==last.values[k]);
     const dayStart=dailyWindow(point.ts).start;
-    if(changed||!last||last.ts<dayStart||point.ts-last.ts>=15*60*1000)list.push(point);
+    if(changed||!last||last.ts<dayStart||last.series!==point.series||point.ts-last.ts>=15*60*1000)list.push(point);
+    else if(list.length>1&&list.at(-2).ts>=dayStart&&list.at(-2).series===point.series&&
+      Object.keys(point.values).every(k=>list.at(-2).values[k]===point.values[k]))list[list.length-1]=point;
+    else list.push(point);
     const minTime=Date.now()-45*86400000;
     state.snapshots[key]=list.filter(x=>x.ts>=minTime).slice(-2500);
     save();
@@ -311,13 +324,10 @@
       end:atBerlinSeven(new Date(dateUTC+DAY_MS))};
   }
   function periodWindow(days,now){
-    if(days===1)return dailyWindow(now);
-    if(days===3){
-      const p=berlinParts(dailyWindow(now).start);
-      const dateUTC=Date.UTC(p.year,p.month-1,p.day);
-      return {start:atBerlinSeven(new Date(dateUTC-2*DAY_MS)),end:atBerlinSeven(new Date(dateUTC+DAY_MS))};
-    }
-    return {start:now-days*DAY_MS,end:now};
+    const p=berlinParts(dailyWindow(now).start);
+    const dateUTC=Date.UTC(p.year,p.month-1,p.day);
+    return {start:atBerlinSeven(new Date(dateUTC-(days-1)*DAY_MS)),
+      end:atBerlinSeven(new Date(dateUTC+DAY_MS))};
   }
   const BASELINE_TOLERANCE_MS=6*60*60*1000;
   const STALE_MS=3*60*60*1000;
@@ -333,25 +343,37 @@
     // Device-local snapshots may update the endpoint, never shift the start.
     const shared=getSharedPoints(key).filter(p=>p.ts<=now);
     const matching=shared.filter(p=>p.ts>=window.start&&p.ts<=Math.min(now,window.end)&&p.series===latest.series);
-    const before=days===1||days===3?null:shared.filter(p=>p.ts<window.start&&
-      p.series===latest.series&&window.start-p.ts<=BASELINE_TOLERANCE_MS).at(-1);
+    const before=shared.filter(p=>p.ts<window.start&&p.series===latest.series&&
+      window.start-p.ts<=BASELINE_TOLERANCE_MS).at(-1);
     // A centrally confirmed quiet interval can establish the 07:00 counters
     // without inventing an API measurement at that time.
-    const confirmed=days===1||days===3?serverHistory.dailyBaselines?.[String(window.start)]?.[key]:null;
+    const confirmed=serverHistory.dailyBaselines?.[String(window.start)]?.[key];
     const validConfirmed=confirmed?.method==="confirmed_no_play"&&
       confirmed.series===latest.series&&Number.isFinite(confirmed.sourceTs)&&
       confirmed.sourceTs<=window.start&&window.start-confirmed.sourceTs<=BASELINE_TOLERANCE_MS&&
       ["wins","losses","kills","deaths"].every(field=>Number.isSafeInteger(confirmed.values?.[field])&&confirmed.values[field]>=0);
-    const baseline=validConfirmed?{ts:window.start,series:confirmed.series,values:confirmed.values}:before||matching[0];
-    if(!baseline||(days!==1&&days!==3&&baseline.ts>=latest.ts))return null;
+    const first=matching[0];
+    const fields=["wins","losses","kills","deaths"];
+    // Equal shared observations bracket the boundary. Never count an
+    // ambiguous change between the prior evening and the first morning read.
+    const stable=before&&first&&first.ts-window.start<=BASELINE_TOLERANCE_MS&&
+      fields.every(k=>Number.isSafeInteger(first.values[k])&&first.values[k]===before.values[k])&&
+      !points.some(p=>p.series===latest.series&&p.ts>before.ts&&p.ts<first.ts&&
+        fields.some(k=>p.values[k]!==first.values[k]));
+    const inferred=stable&&first.ts!==window.start&&!validConfirmed;
+    const baseline=first?.ts===window.start?first:validConfirmed?
+      {ts:window.start,series:confirmed.series,values:confirmed.values}:first;
+    if(!baseline||(!inferred&&baseline.ts>=latest.ts))return null;
+    if(fields.some(k=>latest.values[k]!=null&&baseline.values[k]!=null&&
+      latest.values[k]<baseline.values[k]))return null;
     const wins=diffCounts(latest,baseline,"wins"),losses=diffCounts(latest,baseline,"losses");
     const kills=diffCounts(latest,baseline,"kills"),deaths=diffCounts(latest,baseline,"deaths");
     if([wins,losses,kills,deaths].every(x=>x===null))return null;
     const matches=wins!==null&&losses!==null?wins+losses:null;
     const winrate=matches&&matches>0?100*wins/matches:null;
     const kd=kills!==null&&deaths!==null?(deaths===0?(kills===0?null:kills):kills/deaths):null;
-    return {wins,losses,kills,deaths,winrate,kd,from:baseline.ts,to:latest.ts,
-      coverage:before?"approximate":baseline.ts===window.start?"complete":"partial",
+    return {wins,losses,kills,deaths,winrate,kd,from:inferred?window.start:baseline.ts,to:latest.ts,
+      coverage:inferred?"stable":baseline.ts===window.start?"complete":"partial",
       windowStart:window.start,windowEnd:window.end,
       stale:now-latest.ts>STALE_MS};
   }
@@ -380,10 +402,10 @@
     const lastInWindow=points.filter(p=>p.ts>=window.start&&p.ts<=now).at(-1);
     const messages=[];
     if(!lastInWindow)messages.push("Noch kein Messwert im Zeitraum");
-    else if(!data)messages.push("Gemeinsamer Startwert fehlt");
-    else if(data.coverage==="approximate")
-      messages.push("≈ Startmessung "+dateTime(data.from)+" (vor Zeitfenster)");
-    else if((days===1||days===3)&&data.coverage==="partial")
+    else if(!data)messages.push("Noch keine zwei vergleichbaren Messwerte");
+    else if(data.coverage==="stable")
+      messages.push("07:00 geschätzt · gleiche Zähler davor und danach");
+    else if(data.coverage==="partial")
       messages.push("Erfasst ab "+dateTime(data.from)+" · 07:00-Startwert fehlt");
     if(latest&&now-latest.ts>STALE_MS)
       messages.push("VERALTET · Stand "+dateTime(latest.ts));
@@ -456,7 +478,10 @@
         '<span class="kd-trend down" role="img" aria-label="K/D gesunken" title="K/D gesunken"></span>':"";
       return '<article class="player-card"><div class="player-title"><div><strong>'+safe(p.name)+'</strong><small>'+safe(platformLabel)+'</small></div><div class="player-actions"><button type="button" data-refresh-player="'+safe(key)+'" '+(loading?'disabled':'')+'>'+(loading?'LÄDT…':'↻ LADEN')+'</button></div></div><div class="player-metrics">'+vals.map(([label,value])=>'<div class="player-metric"><small>'+label+'</small><b>'+safe(value===null||value===undefined?"–":value)+(label==="K/D"?arrow:"")+'</b></div>').join("")+'</div><p class="player-status">'+safe(loading?'API wird abgefragt…':(d?.message||"")+(last&&(!d?.updatedAt||last.ts>d.updatedAt)?" · gespeicherter Stand: "+dateTime(last.ts):"")||"Noch nicht abgerufen")+'</p></article>';
     }).join("");
-    $("refresh-all").disabled=!state.players.length;
+    $("refresh-all").disabled=pending.size>0;
+    const failed=state.players.filter(p=>playerData.get(playerKey(p))?.failed);
+    $("api-feedback").textContent=pending.size?"Abruf läuft …":failed.length?
+      "Abruf fehlgeschlagen für "+failed.map(p=>p.name).join(", "):playerData.size?"Aktualisiert":"";
   }
   async function fetchPlayer(p){
     const key=playerKey(p);if(pending.has(key))return;
@@ -500,14 +525,12 @@
         throw new Error("API lieferte eine abweichende Spieler-ID");
       const rapid=findRapidMode(json);
       if(!rapid){
-        playerData.set(key,{stats:{},message:"Spieler gefunden, keine getrennten Rapid-Royale-Daten verfügbar. Keine Gesamtstatistiken angezeigt."});
-        $("api-feedback").textContent="Profil gefunden. Rapid-Royale-Daten fehlen in der API-Antwort.";
-        return null;
+        throw new Error("Keine vollständigen Rapid-Royale-Zähler verfügbar.");
       }
       recordSnapshot(p,rapid.parsed.stats,rapid,usedPlatform);
       updateKdTrend(p,rapid.parsed.stats);
-      playerData.set(key,{stats:rapid.parsed.stats,updatedAt:Date.now(),message:"Abgerufen "+new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})});
-      $("api-feedback").textContent="Aktualisiert";
+      playerData.set(key,{stats:rapid.parsed.stats,updatedAt:Date.now(),message:"Abgerufen "+new Date().toLocaleTimeString("de-DE",{timeZone:"Europe/Berlin",hour:"2-digit",minute:"2-digit"})});
+
       return {stats:rapid.parsed.stats,mode:rapid.modeTitle,seasonal:rapid.seasonal};
     }catch(err){
       const message=err.status===404?err.message
@@ -517,8 +540,8 @@
       const previous=playerData.get(key);
       const lastSuccess=previous?.updatedAt
         ?" · letzter Abruf "+dateTime(previous.updatedAt):"";
-      playerData.set(key,{...previous,stats:previous?.stats||{},message:message+lastSuccess});
-      $("api-feedback").textContent="Rapid-Royale-Statistiken für "+p.name+" konnten nicht geladen werden.";
+      playerData.set(key,{...previous,failed:true,stats:previous?.stats||{},message:message+lastSuccess});
+
       return null;
     }finally{pending.delete(key);if(state.players.some(x=>playerKey(x)===key)){renderPlayers();renderAuto();}}
   }
@@ -534,15 +557,16 @@
   $("player-list").addEventListener("click",e=>{
     const refresh=e.target.closest("[data-refresh-player]");
     if(refresh){
+      loadServerHistory();
       const p=state.players.find(x=>playerKey(x)===refresh.dataset.refreshPlayer);
       if(p)fetchPlayer(p);
     }
   });
   $("refresh-all").addEventListener("click",refreshAll);
-  document.addEventListener("visibilitychange",()=>{if(!document.hidden&&state.players.length){loadServerHistory();refreshAll();}});
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden&&state.players.length){refreshAll();}});
   setInterval(()=>{if(!document.hidden)renderPeriods();},30000);
   setInterval(()=>{if(!document.hidden&&state.players.length)refreshAll();},120000);
   if("serviceWorker" in navigator && location.protocol!=="file:")window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
   renderPlayers();renderAuto();
-  loadServerHistory().then(()=>{if(state.players.length)refreshAll();});
+  refreshAll();
 })();

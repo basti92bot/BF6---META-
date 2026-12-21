@@ -112,7 +112,18 @@ export async function requestRapid(player,transport=fetch){
       qs.set("nucleus_id",player.nucleus_id);
     }else qs.set("name",player.name);
     const url="https://api.gametools.network/bf6/stats/?"+qs.toString();
-    return transport(url,{headers:{Accept:"application/json"},signal:AbortSignal.timeout(25000)});
+    for(let attempt=0;attempt<3;attempt++){
+      let response;
+      try{
+        response=await transport(url,{headers:{Accept:"application/json"},signal:AbortSignal.timeout(25000)});
+      }catch(error){
+        if(attempt===2)throw error;
+      }
+      if(response&&(![408,429,500,502,503,504].includes(response.status)||attempt===2))return response;
+      const delay=Math.max(1000*2**attempt,Number(response?.headers?.get?.("retry-after"))*1000||0);
+      if(delay>30000)return response;
+      await new Promise(resolve=>setTimeout(resolve,delay));
+    }
   };
   let reply=await tryPlatform(player.statsPlatform||player.platform);
   const fallbacks=player.playerid&&player.nucleus_id?[]:player.platform==="xbox"?["ea"]:
@@ -141,7 +152,7 @@ async function main(){
   const config=JSON.parse(readFileSync("data/rapid-players.json","utf8"));
   const file="data/rapid-history.json";
   let history={schemaVersion:1,lastSuccessAt:null,players:{}};
-  try{history=JSON.parse(readFileSync(file,"utf8"));}catch{}
+  try{history=JSON.parse(readFileSync(file,"utf8"));}catch(error){if(error.code!=="ENOENT")throw error;}
   const enabledPlayers=(config.players||[]).filter(p=>p&&p.enabled!==false&&
     p.name&&["ea","xbox","psn","steam","epic"].includes(p.platform));
   if(!enabledPlayers.length){
